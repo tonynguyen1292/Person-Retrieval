@@ -1,15 +1,36 @@
-# Beyond Part Models: Person Retrieval with Refined Part Pooling
+# Person Retrieval (PCB)
+
+This repository is a fork of huanghoujing's [Beyond Part Models: Person Retrieval with Refined Part Pooling](https://github.com/huanghoujing/beyond-part-models), which implements PCB (Part-based Convolutional Baseline) from the paper [Beyond Part Models: Person Retrieval with Refined Part Pooling](https://arxiv.org/abs/1711.09349) using [PyTorch](https://github.com/pytorch/pytorch).
+
+On top of the original PCB training/evaluation pipeline, this fork adds a `script/experiment/conversion.py` utility to export a trained checkpoint to ONNX, and a `script/resnet50-docker/` service to serve that ONNX model behind a FastAPI endpoint.
 
 **Related Projects:** [Strong Triplet Loss Baseline](https://github.com/huanghoujing/person-reid-triplet-loss-baseline)
 
-This project implements PCB (Part-based Convolutional Baseline) of paper [Beyond Part Models: Person Retrieval with Refined Part Pooling](https://arxiv.org/abs/1711.09349) using [pytorch](https://github.com/pytorch/pytorch).
+
+# Repository Structure
+
+```
+bpm/                          Core library (dataset interface, PCB model, training/eval utils)
+  dataset/                     Dataset interface (Market1501, CUHK03, DukeMTMC-reID, combined)
+  model/                       PCBModel and the underlying ResNet-50 backbone
+  utils/                       Checkpointing, metrics (CMC/mAP), re-ranking, visualization
+
+script/
+  dataset/                     One-off scripts to transform raw datasets into this project's format
+  experiment/                  Training (train_pcb.py), rank-list visualization, ONNX conversion
+  resnet50-docker/             FastAPI + ONNX Runtime service for serving an exported model
+
+example_rank_lists_on_Market1501/   Example ranking-list images referenced below
+ori_to_new_im_name.pkl              Example original->transformed image-name mapping
+requirements.txt                    Python dependencies for training/evaluation
+```
 
 
 # Current Results
 
-The reproduced PCB is as follows. 
+The reproduced PCB is as follows (results from the upstream project this repo is forked from; not independently reverified here).
 - `(Shared 1x1 Conv)` and `(Independent 1x1 Conv)` means the last 1x1 conv layers for stripes are shared or independent, respectively;
-- `(Paper)` means the scores reported in the paper; 
+- `(Paper)` means the scores reported in the paper;
 - `R.R.` means using re-ranking.
 
 
@@ -34,28 +55,31 @@ We can see that independent 1x1 conv layers for different stripes are critical f
 
 This repository contains following resources
 
-- A beginner-level dataset interface independent of Pytorch, Tensorflow, etc, supporting multi-thread prefetching (README file is under way)
+- A beginner-level dataset interface independent of Pytorch, Tensorflow, etc, supporting multi-thread prefetching
 - Three most used ReID datasets, Market1501, CUHK03 (new protocol) and DukeMTMC-reID
 - Python version ReID evaluation code (Originally from [open-reid](https://github.com/Cysu/open-reid))
 - Python version Re-ranking (Originally from [re_ranking](https://github.com/zhunzhong07/person-re-ranking/blob/master/python-version/re_ranking))
-- PCB (Part-based Convolutional Baseline, performance stays tuned)
+- PCB (Part-based Convolutional Baseline)
+- A checkpoint -> ONNX conversion script and a FastAPI/ONNX Runtime serving container (`script/resnet50-docker/`)
 
 
 # Installation
 
+**Note:** the core `bpm`/`script` training and evaluation code targets Python 2.7 and PyTorch 0.3, per the original upstream project. `script/resnet50-docker/` (the conversion + serving pieces added in this fork) instead targets Python 3 and a recent PyTorch/ONNX Runtime, and is meant to be run in its own environment (e.g. the provided Docker image) rather than alongside the Python 2.7 training code.
+
 It's recommended that you create and enter a python virtual environment, if versions of the packages required here conflict with yours.
 
-I use Python 2.7 and Pytorch 0.3. For installing Pytorch, follow the [official guide](http://pytorch.org/). Other packages are specified in `requirements.txt`.
+For the training/evaluation code: Python 2.7 and Pytorch 0.3. For installing Pytorch, follow the [official guide](http://pytorch.org/). Other packages are specified in `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Then clone the repository:
+Then clone this repository:
 
 ```bash
-git clone https://github.com/huanghoujing/beyond-part-models.git
-cd beyond-part-models
+git clone https://github.com/tonynguyen1292/Person-Retrieval.git
+cd Person-Retrieval
 ```
 
 
@@ -83,8 +107,6 @@ Transformed dataset has following features
 
 ## Market1501
 
-You can download what I have transformed for the project from [Google Drive](https://drive.google.com/open?id=1CaWH7_csm9aDyTVgjs7_3dlZIWqoBlv4) or [BaiduYun](https://pan.baidu.com/s/1nvOhpot). Otherwise, you can download the original dataset and transform it using my script, described below.
-
 Download the Market1501 dataset from [here](http://www.liangzheng.org/Project/project_reid.html). Run the following script to transform the dataset, replacing the paths with yours.
 
 ```bash
@@ -106,9 +128,7 @@ We follow the new training/testing protocol proposed in paper
 ```
 Details of the new protocol can be found [here](https://github.com/zhunzhong07/person-re-ranking).
 
-You can download what I have transformed for the project from [Google Drive](https://drive.google.com/open?id=1Ssp9r4g8UbGveX-9JvHmjpcesvw90xIF) or [BaiduYun](https://pan.baidu.com/s/1hsB0pIc). Otherwise, you can download the original dataset and transform it using my script, described below.
-
-Download the CUHK03 dataset from [here](http://www.ee.cuhk.edu.hk/~xgwang/CUHK_identification.html). Then download the training/testing partition file from [Google Drive](https://drive.google.com/open?id=14lEiUlQDdsoroo8XJvQ3nLZDIDeEizlP) or [BaiduYun](https://pan.baidu.com/s/1miuxl3q). This partition file specifies which images are in training, query or gallery set. Finally run the following script to transform the dataset, replacing the paths with yours.
+Download the CUHK03 dataset from [here](http://www.ee.cuhk.edu.hk/~xgwang/CUHK_identification.html). Then download the training/testing partition file. This partition file specifies which images are in training, query or gallery set. Finally run the following script to transform the dataset, replacing the paths with yours.
 
 ```bash
 python script/dataset/transform_cuhk03.py \
@@ -119,8 +139,6 @@ python script/dataset/transform_cuhk03.py \
 
 
 ## DukeMTMC-reID
-
-You can download what I have transformed for the project from [Google Drive](https://drive.google.com/open?id=1P9Jr0en0HBu_cZ7txrb2ZA_dI36wzXbS) or [BaiduYun](https://pan.baidu.com/s/1miIdEek). Otherwise, you can download the original dataset and transform it using my script, described below.
 
 Download the DukeMTMC-reID dataset from [here](https://github.com/layumi/DukeMTMC-reID_evaluation). Run the following script to transform the dataset, replacing the paths with yours.
 
@@ -133,11 +151,9 @@ python script/dataset/transform_duke.py \
 
 ## Combining Trainval Set of Market1501, CUHK03, DukeMTMC-reID
 
-Larger training set tends to benefit deep learning models, so I combine trainval set of three datasets Market1501, CUHK03 and DukeMTMC-reID. After training on the combined trainval set, the model can be tested on three test sets as usual.
+Larger training set tends to benefit deep learning models, so you can combine the trainval set of three datasets Market1501, CUHK03 and DukeMTMC-reID. After training on the combined trainval set, the model can be tested on three test sets as usual.
 
-Transform three separate datasets as introduced above if you have not done it.
-
-For the trainval set, you can download what I have transformed from [Google Drive](https://drive.google.com/open?id=1hmZIRkaLvLb_lA1CcC4uGxmA4ppxPinj) or [BaiduYun](https://pan.baidu.com/s/1jIvNYPg). Otherwise, you can run the following script to combine the trainval sets, replacing the paths with yours.
+Transform three separate datasets as introduced above if you have not done it, then run the following script to combine the trainval sets, replacing the paths with yours.
 
 ```bash
 python script/dataset/combine_trainval_sets.py \
@@ -217,12 +233,10 @@ cmc_configs = {
 
 ## Test PCB
 
-My training log and saved model weights (trained with independent 1x1 conv) for three datasets can be downloaded from [Google Drive](https://drive.google.com/drive/folders/1G3mLsI1g8ZZkHyol6d3yHpygZeFsENqO?usp=sharing) or [BaiduYun](https://pan.baidu.com/s/1zfjeiePvr1TlBtu7yGovlQ).
-
 Specify
 - a dataset name (one of `market1501`, `cuhk03`, `duke`)
 - an experiment directory for saving testing log
-- the path of the downloaded `model_weight.pth`
+- the path of a trained `model_weight.pth`
 
 in the following command and run it.
 
@@ -232,12 +246,12 @@ python script/experiment/train_pcb.py \
 --only_test true \
 --dataset DATASET_NAME \
 --exp_dir EXPERIMENT_DIRECTORY \
---model_weight_file THE_DOWNLOADED_MODEL_WEIGHT_FILE
+--model_weight_file THE_MODEL_WEIGHT_FILE
 ```
 
 ## Train PCB
 
-You can also train it by yourself. The following command performs training, validation and finally testing automatically.
+The following command performs training, validation and finally testing automatically.
 
 Specify
 - a dataset name (one of `['market1501', 'cuhk03', 'duke']`)
@@ -277,7 +291,7 @@ tensorboard --help
 
 Specify
 - a dataset name (one of `['market1501', 'cuhk03', 'duke']`)
-- either `model_weight_file` (the downloaded `model_weight.pth`) OR `ckpt_file` (saved `ckpt.pth` during training)
+- either `model_weight_file` (a trained `model_weight.pth`) OR `ckpt_file` (saved `ckpt.pth` during training)
 - an experiment directory for saving images and log
 
 in the following command and run it.
@@ -293,7 +307,7 @@ python script/experiment/visualize_rank_list.py \
 --ckpt_file ''
 ```
 
-Each query image and its ranking list would be saved to an image in directory `EXPERIMENT_DIRECTORY/rank_lists`. As shown in following examples, green boundary is added to true positive, and red to false positve.
+Each query image and its ranking list would be saved to an image in directory `EXPERIMENT_DIRECTORY/rank_lists`. As shown in following examples, green boundary is added to true positive, and red to false positive.
 
 ![](example_rank_lists_on_Market1501/00000156_0003_00000009.jpg)
 
@@ -304,12 +318,32 @@ Each query image and its ranking list would be saved to an image in directory `E
 ![](example_rank_lists_on_Market1501/00000881_0002_00000006.jpg)
 
 
+## Export to ONNX and Serve
+
+`script/experiment/conversion.py` loads a trained `ckpt.pth` (produced by `train_pcb.py`), builds a `PCBModel` in feature-extraction mode, loads the checkpoint's weights into it, and exports it to `resnet50_model.onnx`. Edit `checkpoint_path` (and `NUM_CLASSES` if you trained on a dataset other than Market1501) at the top of the script before running it:
+
+```bash
+python script/experiment/conversion.py
+```
+
+`script/resnet50-docker/` builds a small FastAPI + ONNX Runtime service around the exported model, exposing `GET /health` and `POST /predict`. To build and run it:
+
+```bash
+cp resnet50_model.onnx script/resnet50-docker/
+cd script/resnet50-docker
+docker build -t person-retrieval-api .
+docker run -p 8000:8000 person-retrieval-api
+```
+
+Note: `api.py` initializes Google Cloud Logging on startup (`google.cloud.logging.Client()`), which requires valid GCP credentials in the container's environment.
+
+
 # Time and Space Consumption
 
 
 Test with CentOS 7, Intel(R) Xeon(R) CPU E5-2618L v3 @ 2.30GHz, GeForce GTX TITAN X.
 
-**Note that the following time consumption is not gauranteed across machines, especially when the system is busy.**
+**Note that the following time consumption is not guaranteed across machines, especially when the system is busy.**
 
 ### GPU Consumption in Training
 
@@ -340,6 +374,7 @@ Taking Market1501 as an example
 # References & Credits
 
 - [Beyond Part Models: Person Retrieval with Refined Part Pooling](https://arxiv.org/abs/1711.09349)
+- [huanghoujing/beyond-part-models](https://github.com/huanghoujing/beyond-part-models) — the upstream project this repository is forked from
 - [open-reid](https://github.com/Cysu/open-reid)
 - [Re-ranking Person Re-identification with k-reciprocal Encoding](https://github.com/zhunzhong07/person-re-ranking)
 - [Market1501](http://www.liangzheng.org/Project/project_reid.html)

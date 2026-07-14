@@ -1,0 +1,9 @@
+# Normalize line endings so Windows/OneDrive checkouts don't show every
+# tracked file as "modified" due to CRLF vs LF alone.
+* text=auto eol=lf
+
+*.pth binary
+*.onnx binary
+*.pkl binary
+*.jpg binary
+*.png binary

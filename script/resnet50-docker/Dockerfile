@@ -9,7 +9,6 @@ COPY resnet50_model.onnx /api/resnet50_model.onnx
 COPY requirements.txt /api/requirements.txt
 COPY api.py /api/api.py
 
-#COPY /home/arsenalducvy/Desktop/resnet50/ /home/arsenalducvy/Desktop/image_recognition_ai_model/script/experiment/resnet50-docker/
 # Install the required Python packages
 RUN pip3 install --no-cache-dir uvicorn onnxruntime fastapi google-cloud-logging
 

@@ -17,8 +17,9 @@ client.setup_logging()  # Routes Python logs to Cloud Logging
 logger = logging.getLogger("onnx-api-logger")
 logger.setLevel(logging.INFO)
 
-# Load the ONNX model
-onnx_model_path = "/home/arsenalducvy/Desktop/resnet50_model.onnx"  # Path to your ONNX model
+# Load the ONNX model. This matches the path the Dockerfile COPYs the model
+# to inside the container (/api/resnet50_model.onnx), not a local dev path.
+onnx_model_path = "/api/resnet50_model.onnx"
 try:
     session = ort.InferenceSession(onnx_model_path)
     logger.info("Model loaded successfully: %s", onnx_model_path)

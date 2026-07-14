@@ -24,17 +24,17 @@ def create_dataset(
   ########################################
 
   if name == 'market1501':
-    im_dir = ospeu('~/Desktop/market1501')
-    partition_file = ospeu('~/Desktop/partitions.pkl')
+    im_dir = ospeu('~/Dataset/market1501/images')
+    partition_file = ospeu('~/Dataset/market1501/partitions.pkl')
 
   elif name == 'cuhk03':
     im_type = ['detected', 'labeled'][0]
-    im_dir = ospeu(ospj('~/Desktop/cuhk03', im_type, 'images'))
-    partition_file = ospeu(ospj('~/Desktop/cuhk03', im_type, 'partitions.pkl'))
+    im_dir = ospeu(ospj('~/Dataset/cuhk03', im_type, 'images'))
+    partition_file = ospeu(ospj('~/Dataset/cuhk03', im_type, 'partitions.pkl'))
 
   elif name == 'duke':
-    im_dir = ospeu('~/Desktop/duke')
-    partition_file = ospeu('~/Desktop/dukepartitions.pkl')
+    im_dir = ospeu('~/Dataset/duke/images')
+    partition_file = ospeu('~/Dataset/duke/partitions.pkl')
 
   elif name == 'combined':
     assert part in ['trainval'], \
